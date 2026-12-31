@@ -56,7 +56,7 @@ export default {
           priority?: "low" | "normal" | "high" | "urgent";
         };
         if (typeof body.title !== "string") return json({ error: "A mission title is required." }, 400);
-        const mission = await primaryAgent(env).createMission(body);
+        const mission = await primaryAgent(env).createMission({ ...body, title: body.title });
         return json({ mission }, 201);
       } catch (error) {
         return json({ error: error instanceof Error ? error.message : "Invalid mission payload." }, 400);
