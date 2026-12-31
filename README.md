@@ -12,11 +12,11 @@ JARVIS is a project-focused AI operations command center. It coordinates special
 
 ## MVP scope
 
-1. Project dashboard and activity feed.
-2. Project, task, agent, and approval data model.
-3. Cloudflare Worker API with an Agents SDK coordinator.
-4. Read-only GitHub visibility for repositories, pull requests, and CI status.
-5. Approval queue for any future write-capable operation.
+1. Responsive project dashboard.
+2. Project, task, agent, and approval domain model.
+3. Cloudflare Worker with an Agents SDK coordinator.
+4. Read-only GitHub repository and pull-request visibility.
+5. Approval queue before any future write-capable operation.
 
 ## Architecture
 
@@ -32,23 +32,52 @@ JARVIS Agent (Durable Object)
      +----+-------------------+
      |                        |
   D1 database            Agent adapters
-     |                  Claude / Kimi /
-  audit + tasks          ChatGPT / GitHub
+  (next phase)          Claude / Kimi /
+                        ChatGPT / GitHub
 ```
 
-Cloudflare Workflows will be introduced for long-running, retryable jobs once the first API and persistence layer are validated.
+The current scaffold uses a SQLite-backed Durable Object for agent state. D1 is deferred until a database is deliberately provisioned. Cloudflare Workflows will be introduced for long-running, retryable jobs after the API and persistence layer are validated.
 
 ## Repository layout
 
-- `apps/dashboard` — web command center.
-- `apps/worker` — Cloudflare Worker and Agent runtime.
-- `packages/core` — shared domain types and policy helpers.
-- `migrations` — D1 schema.
-- `docs` — architecture, security, and operational decisions.
+- `apps/dashboard` — React + TypeScript command center.
+- `apps/worker` — Cloudflare Worker and Agents SDK runtime.
+- `packages/core` — shared domain types and approval policy.
+- `migrations` — planned D1 schema.
+- `docs` — architecture, security, and integration instructions.
 
 ## Local development
 
-The initial scaffold is being built incrementally. Runtime commands and environment setup will be added alongside the corresponding application packages. Never commit API keys, OAuth tokens, or production secrets.
+Requirements: Node.js 22 and pnpm 10.
+
+```sh
+pnpm install
+```
+
+In a first terminal:
+
+```sh
+pnpm dev:worker
+```
+
+In a second terminal:
+
+```sh
+pnpm dev
+```
+
+The dashboard is served on port 5173 and proxies API and Agent requests to the local Worker on port 8787.
+
+To enable live GitHub repository data, copy `apps/worker/.dev.vars.example` to `apps/worker/.dev.vars` and add a fine-grained read-only GitHub token. Never commit the real `.dev.vars` file or any credential.
+
+## Validation
+
+```sh
+pnpm typecheck
+pnpm build
+```
+
+GitHub Actions runs the same typecheck and build commands on pushes to `main` and pull requests.
 
 ## Safety boundary
 
@@ -56,6 +85,7 @@ The MVP is read-only against GitHub. It must not merge pull requests, push commi
 
 ## Status
 
-**Stage:** foundation scaffold  
+**Stage:** foundation + read-only GitHub adapter  
 **Deployment:** not configured  
-**Production resources:** none created by this repository
+**Cloudflare resources:** none created by this repository  
+**CI:** configured; passing status must be confirmed from GitHub Actions
