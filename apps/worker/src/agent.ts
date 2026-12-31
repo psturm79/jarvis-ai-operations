@@ -2,7 +2,7 @@ import { Agent } from "agents";
 
 export interface Env {
   GITHUB_TOKEN?: string;
-  JARVIS_AGENT: DurableObjectNamespace;
+  JARVIS_AGENT: DurableObjectNamespace<JarvisAgent>;
 }
 
 export type MissionStatus = "queued" | "running" | "blocked" | "succeeded" | "failed";
