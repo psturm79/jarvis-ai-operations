@@ -8,7 +8,8 @@ export class JarvisAgent {
     let missions = await this.ctx.storage.get("missions") || [];
     if (url.pathname === "/missions" && request.method === "GET") return json({ missions, total: missions.length });
     if (url.pathname === "/missions" && request.method === "POST") {
-      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);\n      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
+      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);
+      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
       const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -18,7 +19,8 @@ export class JarvisAgent {
     }
     const match = url.pathname.match(/^\/missions\/([a-f0-9-]+)\/status$/i);
     if (match && request.method === "PATCH") {
-      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);\n      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
+      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);
+      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
       const allowed = ["queued","running","blocked","succeeded","failed"];
