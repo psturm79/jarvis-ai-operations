@@ -1,0 +1,2 @@
+# Copy to .dev.vars locally. Never commit real tokens.
+GITHUB_TOKEN=github_pat_REPLACE_ME
