@@ -13,6 +13,8 @@ type Repo = {
 type GitHubResponse = { connected: boolean; repositories?: Repo[]; error?: string; setup?: string };
 type WorkflowRun = { id: number; name: string; displayTitle: string; status: string; conclusion: string | null; htmlUrl: string; updatedAt: string };
 type WorkflowResponse = { connected: boolean; workflowRuns?: WorkflowRun[] };
+type Mission = { id: string; title: string; description: string; project: string; status: "queued" | "running" | "blocked" | "succeeded" | "failed"; priority: "low" | "normal" | "high" | "urgent"; owner: string; createdAt: string };
+type MissionResponse = { missions: Mission[]; total: number };
 
 const featured = [
   { fullName: "psturm79/MeikeOS-Public-repository", label: "MeikeOS" },
@@ -26,6 +28,10 @@ function App() {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [latestRun, setLatestRun] = useState<WorkflowRun | null>(null);
   const [openPulls, setOpenPulls] = useState<number | null>(null);
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [newMission, setNewMission] = useState("");
+  const [missionError, setMissionError] = useState("");
+  const [savingMission, setSavingMission] = useState(false);
 
   async function loadRepositories() {
     setConnection("loading");
@@ -62,7 +68,46 @@ function App() {
     }
   }
 
-  useEffect(() => { void loadRepositories(); }, []);
+  useEffect(() => {
+    void loadRepositories();
+    void fetch("/api/missions").then((response) => response.ok ? response.json() as Promise<MissionResponse> : null)
+      .then((data) => { if (data) setMissions(data.missions); }).catch(() => undefined);
+  }, []);
+
+  async function addMission(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!newMission.trim() || savingMission) return;
+    setSavingMission(true);
+    setMissionError("");
+    try {
+      const response = await fetch("/api/missions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: newMission, project: "JARVIS", priority: "normal" })
+      });
+      const data = await response.json() as { mission?: Mission; error?: string };
+      if (!response.ok || !data.mission) throw new Error(data.error || "Could not create mission.");
+      setMissions((current) => [data.mission!, ...current]);
+      setNewMission("");
+    } catch (error) {
+      setMissionError(error instanceof Error ? error.message : "Could not create mission.");
+    } finally {
+      setSavingMission(false);
+    }
+  }
+
+  async function advanceMission(mission: Mission) {
+    const next = mission.status === "queued" ? "running" : mission.status === "running" ? "succeeded" : "queued";
+    const response = await fetch(`/api/missions/${mission.id}/status`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: next })
+    });
+    if (response.ok) {
+      const data = await response.json() as { mission: Mission };
+      setMissions((current) => current.map((item) => item.id === mission.id ? data.mission : item));
+    }
+  }
 
   const selected = featured.map((item) => ({
     ...item,
@@ -91,6 +136,22 @@ function App() {
         <div className="stat"><span>OPEN PULL REQUESTS</span><strong>{openPulls === null ? "—" : openPulls}</strong><small>JARVIS repository · GitHub</small></div>
         <div className="stat"><span>LAST CI RESULT</span><strong className="runtime">{latestRun ? (latestRun.conclusion || latestRun.status) : "—"}</strong><small>{latestRun ? latestRun.name : "No workflow result yet"}</small></div>
       </div>
+      <section className="panel mission-panel">
+        <div className="panel-head"><div><h3>Mission control</h3><p>Durable task queue · stored by the JARVIS Agent</p></div><span className="muted-pill"><Workflow size={13}/> {missions.length} missions</span></div>
+        <form className="mission-form" onSubmit={addMission}>
+          <input value={newMission} onChange={(event) => setNewMission(event.target.value)} maxLength={120} placeholder="Give JARVIS a mission…" aria-label="New mission title"/>
+          <button type="submit" disabled={!newMission.trim() || savingMission}>{savingMission ? "Adding…" : "Add mission"}</button>
+        </form>
+        {missionError && <p className="mission-error">{missionError}</p>}
+        <div className="mission-list">
+          {missions.map((mission) => <article className="mission" key={mission.id}>
+            <div className={`mission-state ${mission.status}`}>{mission.status === "succeeded" ? "✓" : mission.status === "blocked" ? "!" : "•"}</div>
+            <div className="mission-copy"><div className="mission-title"><b>{mission.title}</b><span className={`mission-badge ${mission.status}`}>{mission.status}</span></div><p>{mission.description || mission.project}</p><small>{mission.project} · {mission.owner} · {mission.priority} priority</small></div>
+            {(mission.status === "queued" || mission.status === "running") && <button className="mission-action" type="button" onClick={() => void advanceMission(mission)}>{mission.status === "queued" ? "Start" : "Complete"}</button>}
+          </article>)}
+          {missions.length === 0 && <div className="empty-state">No missions yet. Add the first one above.</div>}
+        </div>
+      </section>
       <div className="columns">
         <section className="panel projects"><div className="panel-head"><div><h3>Connected projects</h3><p>Selected repositories from GitHub</p></div><button type="button" onClick={() => void loadRepositories()} aria-label="Refresh repositories"><RefreshCw size={14}/> Refresh</button></div>
           {connection === "loading" && <div className="empty-state">Loading repository data…</div>}
