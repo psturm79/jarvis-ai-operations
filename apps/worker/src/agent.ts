@@ -1,7 +1,7 @@
 import { Agent } from "agents";
 
 export interface Env {
-  DB: D1Database;
+  GITHUB_TOKEN?: string;
 }
 
 export interface JarvisState {
