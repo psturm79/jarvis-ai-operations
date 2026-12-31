@@ -55,6 +55,29 @@ export async function handleGitHubRequest(
     });
   }
 
+  const workflowMatch = url.pathname.match(/^\/api\/github\/repos\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/actions\/runs$/);
+  if (workflowMatch) {
+    const [, owner, name] = workflowMatch;
+    const response = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/actions/runs?per_page=10`, env.GITHUB_TOKEN);
+    if (!response.ok) return json({ connected: false, error: "GitHub API request failed", upstreamStatus: response.status }, response.status);
+    const payload = await response.json() as { workflow_runs?: Array<Record<string, unknown>> };
+    return json({
+      connected: true,
+      workflowRuns: (payload.workflow_runs || []).map((run) => ({
+        id: run.id,
+        name: run.name,
+        displayTitle: run.display_title,
+        status: run.status,
+        conclusion: run.conclusion,
+        htmlUrl: run.html_url,
+        event: run.event,
+        headSha: run.head_sha,
+        createdAt: run.created_at,
+        updatedAt: run.updated_at
+      }))
+    });
+  }
+
   const match = url.pathname.match(/^\/api\/github\/repos\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pulls$/);
   if (match) {
     const [, owner, name] = match;
