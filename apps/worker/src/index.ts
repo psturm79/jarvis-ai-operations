@@ -1,5 +1,6 @@
 import { routeAgentRequest } from "agents";
 import { JarvisAgent, type Env } from "./agent";
+import { handleGitHubRequest } from "./github";
 
 export { JarvisAgent };
 
@@ -34,6 +35,9 @@ export default {
         ]
       });
     }
+
+    const githubResponse = await handleGitHubRequest(request, env, url);
+    if (githubResponse) return githubResponse;
 
     const agentResponse = await routeAgentRequest(request, env);
     return agentResponse ?? json({ error: "Not found" }, 404);
