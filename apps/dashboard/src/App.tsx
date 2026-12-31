@@ -11,6 +11,8 @@ type Repo = {
   updatedAt: string;
 };
 type GitHubResponse = { connected: boolean; repositories?: Repo[]; error?: string; setup?: string };
+type WorkflowRun = { id: number; name: string; displayTitle: string; status: string; conclusion: string | null; htmlUrl: string; updatedAt: string };
+type WorkflowResponse = { connected: boolean; workflowRuns?: WorkflowRun[] };
 
 const featured = [
   { fullName: "psturm79/MeikeOS-Public-repository", label: "MeikeOS" },
@@ -22,6 +24,8 @@ function App() {
   const [connection, setConnection] = useState<"loading" | "connected" | "missing" | "error">("loading");
   const [message, setMessage] = useState("Connecting to the local JARVIS Worker…");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [latestRun, setLatestRun] = useState<WorkflowRun | null>(null);
+  const [openPulls, setOpenPulls] = useState<number | null>(null);
 
   async function loadRepositories() {
     setConnection("loading");
@@ -39,6 +43,18 @@ function App() {
       setConnection("connected");
       setMessage(`${data.repositories.length} repositories loaded from GitHub`);
       setLastUpdated(new Date().toLocaleTimeString());
+      const [workflowResponse, pullResponse] = await Promise.all([
+        fetch("/api/github/repos/psturm79/jarvis-ai-operations/actions/runs"),
+        fetch("/api/github/repos/psturm79/jarvis-ai-operations/pulls")
+      ]);
+      if (workflowResponse.ok) {
+        const workflowData = await workflowResponse.json() as WorkflowResponse;
+        setLatestRun(workflowData.workflowRuns?.[0] || null);
+      }
+      if (pullResponse.ok) {
+        const pullData = await pullResponse.json() as { pullRequests?: unknown[] };
+        setOpenPulls(pullData.pullRequests?.length ?? 0);
+      }
     } catch {
       setRepos([]);
       setConnection("error");
@@ -72,8 +88,8 @@ function App() {
       <div className="stats">
         <div className="stat"><span>GITHUB REPOSITORIES</span><strong>{connection === "connected" ? repos.length : "—"}</strong><small>{connection === "connected" ? "Visible to configured token" : "Waiting for connection"}</small></div>
         <div className="stat"><span>FEATURED PROJECTS</span><strong>{shown.length}</strong><small>Matched from live repository data</small></div>
-        <div className="stat"><span>CONNECTED AGENTS</span><strong>0</strong><small>Provider adapters not enabled</small></div>
-        <div className="stat"><span>RUNTIME</span><strong className="runtime">Not deployed</strong><small>Cloudflare deployment not configured</small></div>
+        <div className="stat"><span>OPEN PULL REQUESTS</span><strong>{openPulls === null ? "—" : openPulls}</strong><small>JARVIS repository · GitHub</small></div>
+        <div className="stat"><span>LAST CI RESULT</span><strong className="runtime">{latestRun ? (latestRun.conclusion || latestRun.status) : "—"}</strong><small>{latestRun ? latestRun.name : "No workflow result yet"}</small></div>
       </div>
       <div className="columns">
         <section className="panel projects"><div className="panel-head"><div><h3>Connected projects</h3><p>Selected repositories from GitHub</p></div><button type="button" onClick={() => void loadRepositories()} aria-label="Refresh repositories"><RefreshCw size={14}/> Refresh</button></div>
@@ -85,7 +101,7 @@ function App() {
         <section className="panel activity"><div className="panel-head"><div><h3>Integration status</h3><p>Operational signals</p></div><Activity size={18}/></div>
           <article className="event"><div className="event-icon"><CheckCircle2 size={16}/></div><div><b>Read-only GitHub API</b><p>{message}</p><small>{lastUpdated ? `Last refreshed ${lastUpdated}` : "Not yet connected"}</small></div></article>
           <article className="event"><div className="event-icon"><ShieldCheck size={16}/></div><div><b>Human approval policy</b><p>Push, merge, deployment and destructive actions are disabled.</p><small>Enforced by design</small></div></article>
-          <article className="event"><div className="event-icon"><GitBranch size={16}/></div><div><b>CI visibility</b><p>Workflow-run API is the next integration step.</p><small>Not connected yet</small></div></article>
+          <article className="event"><div className="event-icon"><GitBranch size={16}/></div><div><b>CI visibility</b><p>{latestRun ? latestRun.displayTitle : "No JARVIS workflow run available yet."}</p><small>{latestRun ? <a href={latestRun.htmlUrl} target="_blank" rel="noreferrer">View latest run <ExternalLink size={10}/></a> : "Waiting for GitHub Actions"}</small></div></article>
           <article className="event"><div className="event-icon"><Bot size={16}/></div><div><b>Agent providers</b><p>Claude, Kimi and ChatGPT adapters are not connected.</p><small>Credentials not configured</small></div></article>
         </section>
       </div>
