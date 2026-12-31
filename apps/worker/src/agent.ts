@@ -2,6 +2,7 @@ import { Agent } from "agents";
 
 export interface Env {
   GITHUB_TOKEN?: string;
+  JARVIS_AGENT: DurableObjectNamespace;
 }
 
 export interface JarvisState {
