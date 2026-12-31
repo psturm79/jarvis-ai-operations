@@ -7,7 +7,7 @@ export class JarvisAgent {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" } });
     let missions = await this.ctx.storage.get("missions") || [];
     if (url.pathname === "/missions" && request.method === "GET") return json({ missions, total: missions.length });
-    if (url.pathname === "/missions" && request.method === "POST") {
+    if (url.pathname === "/missions" && request.method === "POST") {\n      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);\n      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
       const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -16,7 +16,7 @@ export class JarvisAgent {
       missions = [mission, ...missions]; await this.ctx.storage.put("missions", missions); return json({ mission }, 201);
     }
     const match = url.pathname.match(/^\/missions\/([a-f0-9-]+)\/status$/i);
-    if (match && request.method === "PATCH") {
+    if (match && request.method === "PATCH") {\n      if (!this.env.JARVIS_ACCESS_KEY) return json({ error: "Mission writes are locked until JARVIS_ACCESS_KEY is configured." }, 503);\n      if (request.headers.get("authorization") !== `Bearer ${this.env.JARVIS_ACCESS_KEY}`) return json({ error: "Unauthorized." }, 401);
       let body;
       try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
       const allowed = ["queued","running","blocked","succeeded","failed"];
@@ -34,7 +34,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" } });
-    if (url.pathname === "/api/health") return json({ name: "JARVIS", status: "ok", version: "0.3.0", runtime: "Cloudflare Worker + SQLite Durable Object", missionStorage: "persistent", github: env.GITHUB_TOKEN ? "configured" : "not_configured", providers: { claude: "not_configured", kimi: "not_configured", chatgpt: "not_configured" }, writeOperationsEnabled: false });
+    if (url.pathname === "/api/health") return json({ name: "JARVIS", status: "ok", version: "0.3.0", runtime: "Cloudflare Worker + SQLite Durable Object", missionStorage: "persistent", github: env.GITHUB_TOKEN ? "configured" : "not_configured", missionWrites: env.JARVIS_ACCESS_KEY ? "protected" : "locked_pending_access_key", providers: { claude: "not_configured", kimi: "not_configured", chatgpt: "not_configured" }, writeOperationsEnabled: false });
     if (url.pathname === "/api/policy") return json({ writeOperationsEnabled: false, approvalRequiredFor: ["GitHub push or merge","Cloudflare deployments and resource deletion","Secrets and permission changes"], providerExecutionEnabled: false });
     if (url.pathname.startsWith("/api/missions")) {
       const id = env.JARVIS_AGENT.idFromName("primary");
